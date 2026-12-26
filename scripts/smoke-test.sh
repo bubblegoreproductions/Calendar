@@ -79,14 +79,19 @@ sleep 4
 [ "$(running)" = 1 ] || die "reinstall left $(running) copies"
 pass "reinstalling leaves one copy"
 
-# Start it the way macOS does at login.
+# Start it the way macOS does at login, with the icon kept in the Dock.
 pkill -x DockDate; sleep 2
+defaults write com.apple.dock show-recents -bool false
+defaults write com.apple.dock persistent-apps -array "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file:///Applications/Dock%20Date.app/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict><key>tile-type</key><string>file-tile</string></dict>"
+killall Dock; sleep 5
+shot 4-pinned-not-running
 starts=$(grep -c "Icon now shows" "$LOG"); opens=$(grep -c "Opened calendar" "$LOG")
 launchctl bootstrap "gui/$(id -u)" "$AGENT"
 wait_for "Icon now shows" $((starts + 1)) 20 || die "login item did not start the app"
 sleep 3
 [ "$(grep -c "Opened calendar" "$LOG")" = "$opens" ] || die "login opened the calendar"
 pass "login item starts the app quietly"
+shot 5-pinned-after-login
 
 ./install.sh --uninstall
 sleep 2

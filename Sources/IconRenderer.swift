@@ -47,9 +47,9 @@ enum IconRenderer {
     }
 
     private static func drawNumber(_ day: Int, in cg: CGContext) {
-        let font = NSFont.systemFont(ofSize: 540, weight: .heavy)
+        let font = NSFont.systemFont(ofSize: 510, weight: .heavy)
         let text = NSAttributedString(string: String(day), attributes: [
-            .font: font, .foregroundColor: NSColor.white, .kern: -14,
+            .font: font, .foregroundColor: NSColor.white, .kern: -13,
         ])
         let line = CTLineCreateWithAttributedString(text)
         // Centre the visible ink; a "1" otherwise sits off to one side.
