@@ -58,7 +58,7 @@ jobs:
             echo "IMAGE ${f%.png} $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
           done
 
-  # Runs only when a version tag such as v1.0.0 is pushed.
+  # Runs only for a version tag such as v1.0.0, pushed or made with a release.
   release:
     if: github.ref_type == 'tag'
     needs: test
@@ -69,6 +69,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Dock-Date-macos-26-smoke
-      - run: gh release create "$GITHUB_REF_NAME" Dock-Date.zip Dock-Date.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "Dock Date $GITHUB_REF_NAME" --generate-notes
+      - name: Attach the tested app to the release
+        run: |
+          # The release already exists if it was made on the GitHub website.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Dock Date $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" Dock-Date.zip Dock-Date.zip.sha256 --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

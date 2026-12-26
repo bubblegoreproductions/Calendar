@@ -53,6 +53,6 @@ log show --last 1d --predicate 'subsystem == "io.github.bubblegoreproductions.do
 
 ## Development
 
-`./scripts/build.sh` builds the app into `build/` and needs Apple's command line tools (`xcode-select --install`). Every push to `main` is built and tested on macOS 15 and 26 by GitHub Actions. Pushing a tag such as `v1.0.1` runs the same tests, then publishes a release. To roll back a bad release, delete it on GitHub; the installer then uses the one before it.
+`./scripts/build.sh` builds the app into `build/` and needs Apple's command line tools (`xcode-select --install`). Every push to `main` is built and tested on macOS 15 and 26 by GitHub Actions. To publish a version, create a release on GitHub with a new tag such as `v1.0.1`. The same tests run, then the app is attached to the release. To roll back a bad release, delete it on GitHub; the installer then uses the one before it.
 
 Dock Date is an independent project and is not affiliated with Google.
