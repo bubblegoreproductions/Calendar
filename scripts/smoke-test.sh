@@ -1,8 +1,8 @@
 #!/bin/bash
-# End-to-end test for a throwaway Mac (it changes the system clock).
+# End-to-end test for a throwaway Mac (it changes the time zone).
 # Runs in GitHub Actions; do not run it on your own computer.
 set -euo pipefail
-[ "${CI:-}" = true ] || { echo "Only for CI: this changes the system clock." >&2; exit 1; }
+[ "${CI:-}" = true ] || { echo "Only for CI: this changes system settings." >&2; exit 1; }
 cd "$(dirname "$0")/.."
 
 ID=io.github.bubblegoreproductions.dockdate
@@ -62,19 +62,6 @@ for place in Pacific/Kiritimati Pacific/Pago_Pago; do
   wait_for_last "$day" 75 || die "did not follow the time zone to $place"
 done
 pass "icon follows time zone changes"
-
-# Cross midnight: pick the zone where it is now 23:xx, then jump to 23:59:50.
-# The jump stays under an hour because a large one cuts the runner off from GitHub.
-ahead=$((23 - 10#$(date -u +%H)))
-if [ "$ahead" -gt 14 ]; then ahead=$((ahead - 24)); fi
-if [ "$ahead" -ge 0 ]; then zone "Etc/GMT-$ahead"; else zone "Etc/GMT+${ahead#-}"; fi
-before="$(date +%-d)"; after="$(date -v+1d +%-d)"
-wait_for_last "$before" 75 || die "wrong date before midnight"
-sudo date "$(date +%m%d)235950" >/dev/null
-wait_for_last "$after" 75 || die "did not change at midnight"
-pass "icon goes from $before to $after at midnight"
-shot 2-after-midnight
-sudo sntp -sS time.apple.com >/dev/null 2>&1 || echo "NOTE  clock not restored"
 
 # `open` on a running app sends the same event as a Dock click.
 open "$APP"

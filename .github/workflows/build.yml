@@ -19,6 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
+        test: [smoke, midnight]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -35,20 +36,17 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: Dock-Date-${{ matrix.os }}
+          name: Dock-Date-${{ matrix.os }}-${{ matrix.test }}
           path: |
             build/Dock-Date.zip
             build/Dock-Date.zip.sha256
       - name: Test on a live Dock
         timeout-minutes: 7
-        run: ./scripts/smoke-test.sh
-      - name: Restore the clock
-        if: always()
-        run: sudo sntp -sS time.apple.com
+        run: ./scripts/${{ matrix.test }}-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evidence-${{ matrix.os }}
+          name: evidence-${{ matrix.os }}-${{ matrix.test }}
           path: build/evidence
 
       - name: Show evidence in the log
@@ -70,7 +68,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Dock-Date-macos-26
+          name: Dock-Date-macos-26-smoke
       - run: gh release create "$GITHUB_REF_NAME" Dock-Date.zip Dock-Date.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "Dock Date $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
