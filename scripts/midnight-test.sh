@@ -44,10 +44,12 @@ if [ "$ahead" -ge 0 ]; then zone "Etc/GMT-$ahead"; else zone "Etc/GMT+${ahead#-}
 before="$(date +%-d)"; after="$(date -v+1d +%-d)"
 wait_for_last "$before" 75 || die "wrong date before midnight"
 sudo systemsetup -setusingnetworktime off >/dev/null 2>&1 || true
-real=$(date +%s); start=$SECONDS
+# This counter ignores clock changes, unlike bash's SECONDS.
+uptime_s() { echo $(($(sysctl -n kern.monotonicclock_usecs | awk '{print $1}') / 1000000)); }
+real=$(date +%s); start=$(uptime_s)
 sudo date "$(date +%m%d)235950" >/dev/null
 changed=yes; wait_for_last "$after" 75 || changed=no
 # Put the clock back before reporting, so the runner can reach GitHub.
-sudo date "$(date -r $((real + SECONDS - start)) +%m%d%H%M%y.%S)" >/dev/null
+sudo date "$(date -r $((real + $(uptime_s) - start)) +%m%d%H%M%y.%S)" >/dev/null
 [ "$changed" = yes ] || die "did not change at midnight"
 pass "icon goes from $before to $after at midnight"
