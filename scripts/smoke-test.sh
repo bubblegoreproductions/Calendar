@@ -19,8 +19,15 @@ wait_for() { # text, count, seconds
   done
   return 1
 }
+wait_for_last() { # day, seconds
+  for _ in $(seq "$2"); do
+    [ "$(grep -o 'Icon now shows [0-9]*' "$LOG" | tail -1)" = "Icon now shows $1" ] && return 0
+    sleep 1
+  done
+  return 1
+}
 running() { pgrep -x DockDate | wc -l | tr -d ' '; }
-shot() { screencapture -x "$OUT/$1.png" || echo "NOTE  no screenshot for $1"; }
+shot() { perl -e 'alarm 15; exec @ARGV' screencapture -x "$OUT/$1.png" || echo "NOTE  no screenshot for $1"; }
 
 /usr/bin/log stream --style compact --predicate "subsystem == '$ID'" > "$LOG" 2>&1 &
 STREAM=$!
@@ -47,13 +54,27 @@ shot 1-today
 [ "$(running)" = 1 ] || die "second copy kept running"
 pass "a second copy quits"
 
-# Cross midnight at a month end.
-sudo systemsetup -setusingnetworktime off >/dev/null 2>&1 || true
-sudo date 0131235950 >/dev/null
-wait_for "Icon now shows 31$" 1 75 || die "did not follow the clock to the 31st"
-wait_for "Icon now shows 1$" 1 90 || die "did not change at midnight"
-pass "icon goes from 31 to 1 at midnight"
-sleep 2; shot 2-after-midnight
+# Kiritimati and Pago Pago are 25 hours apart, so their dates always differ.
+zone() { sudo ln -sf "/var/db/timezone/zoneinfo/$1" /etc/localtime; }
+for place in Pacific/Kiritimati Pacific/Pago_Pago; do
+  zone "$place"
+  day="$(TZ=$place date +%-d)"
+  wait_for_last "$day" 75 || die "did not follow the time zone to $place"
+done
+pass "icon follows time zone changes"
+
+# Cross midnight: pick the zone where it is now 23:xx, then jump to 23:59:50.
+# The jump stays under an hour because a large one cuts the runner off from GitHub.
+ahead=$((23 - 10#$(date -u +%H)))
+if [ "$ahead" -gt 14 ]; then ahead=$((ahead - 24)); fi
+if [ "$ahead" -ge 0 ]; then zone "Etc/GMT-$ahead"; else zone "Etc/GMT+${ahead#-}"; fi
+before="$(date +%-d)"; after="$(date -v+1d +%-d)"
+wait_for_last "$before" 75 || die "wrong date before midnight"
+sudo date "$(date +%m%d)235950" >/dev/null
+wait_for_last "$after" 75 || die "did not change at midnight"
+pass "icon goes from $before to $after at midnight"
+shot 2-after-midnight
+sudo sntp -sS time.apple.com >/dev/null 2>&1 || echo "NOTE  clock not restored"
 
 # `open` on a running app sends the same event as a Dock click.
 open "$APP"

@@ -6,6 +6,10 @@ on:
     tags: ["v*"]
   pull_request:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -36,6 +40,7 @@ jobs:
             build/Dock-Date.zip
             build/Dock-Date.zip.sha256
       - name: Test on a live Dock
+        timeout-minutes: 7
         run: ./scripts/smoke-test.sh
       - name: Restore the clock
         if: always()
@@ -45,6 +50,15 @@ jobs:
         with:
           name: evidence-${{ matrix.os }}
           path: build/evidence
+
+      - name: Show evidence in the log
+        if: always()
+        run: |
+          cd build/evidence
+          for f in *.png; do
+            sips -s format jpeg -s formatOptions 60 -Z 1400 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "IMAGE ${f%.png} $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
+          done
 
   # Runs only when a version tag such as v1.0.0 is pushed.
   release:
