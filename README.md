@@ -2,11 +2,18 @@
 
 A Mac Dock icon that shows today's date and opens Google Calendar when you click it.
 
-Google Calendar's own Dock icon always says 31, because it is a fixed picture. Dock Date draws a black tile with a bold white number and redraws it at midnight, when your Mac wakes, and when you change time zones.
+Google Calendar's own Dock icon always says 31, because it is a fixed picture. Dock Date draws a black tile with a bold white number and schedules a refresh at local midnight and checks it again, when your Mac wakes, and when you change time zones.
 
 It works on macOS 11 or later, on Apple silicon and Intel. It reads no calendar data and needs no Google sign-in of its own.
 
-## Install
+## Test the latest build
+
+1. Open [GitHub Actions](https://github.com/bubblegoreproductions/Calendar/actions/workflows/build.yml) while signed in and select the latest successful main build.
+2. Under **Artifacts**, download **Dock-Date-macos-26-smoke**. Both architectures are in the same download. Extract the outer archive, then open **Dock-Date.zip**.
+3. Drag **Dock Date** into **Applications** and open it. These test builds use a local signature and have no Apple notarization. If macOS blocks it, review the build and follow the per-app steps below only if you trust it.
+4. Right-click the new icon and select **Options → Keep in Dock**. Choose **Start at Login** if you want the date to stay live after a restart. Click the number to verify it opens Google Calendar before removing the old shortcut.
+
+## Install a published release
 
 Open **Terminal** (press Command-Space, type `Terminal`, press Return), paste this line and press Return:
 
@@ -33,7 +40,7 @@ Right-click the icon in the Dock:
 
 - **Open in Browser** opens Google Calendar in your default browser. This is the default.
 - **Open in Installed Google Calendar App** appears if you installed Google Calendar as an app from Chrome or a similar browser. That app shows its own "31" icon while it is open.
-- **Start at Login** is on by default. The app has to be running to keep the date current. When it is not running, the icon shows a plain calendar grid, never a wrong date.
+- **Start at Login** is off for new installs of the latest development build. The app has to be running to keep the date current. When it is not running, the icon shows a plain calendar grid, never a wrong date.
 
 ## Turn off or remove
 

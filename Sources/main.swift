@@ -5,10 +5,10 @@ let log = Logger(subsystem: LoginItem.label, category: "app")
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let useInstalledAppKey = "useInstalledApp"
-    private let hasLaunchedKey = "hasLaunched"
     private var shownDay: Int?
     private var lastOpenUptime = -Double.infinity
     private var timer: Timer?
+    private var midnight: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let inBackground = CommandLine.arguments.contains("--background")
@@ -51,6 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) {
             [weak self] _ in self?.refresh()
         }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) {
+            [weak self] _ in self?.refresh()
+        }
         // Safety net in case a notification is missed.
         let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.refresh() }
         timer.tolerance = 10
@@ -62,7 +66,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSTimeZone.resetSystemTimeZone()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = NSTimeZone.system
-        let day = calendar.component(.day, from: Date())
+        let now = Date()
+        // A zone change can shift the next boundary even when today's number is unchanged.
+        if let end = calendar.dateInterval(of: .day, for: now)?.end {
+            let fire = end.addingTimeInterval(0.15)
+            if midnight?.isValid != true || midnight?.fireDate != fire {
+                midnight?.invalidate()
+                let next = Timer(fire: fire, interval: 0, repeats: false) { [weak self] _ in
+                    self?.refresh()
+                }
+                RunLoop.main.add(next, forMode: .common)
+                midnight = next
+            }
+        }
+        let day = calendar.component(.day, from: now)
         guard day != shownDay else { return }
         shownDay = day
         NSApp.applicationIconImage = IconRenderer.image(day: day)
@@ -101,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
 
         let useApp = UserDefaults.standard.bool(forKey: useInstalledAppKey)
+        add("Open Google Calendar", #selector(openCalendar), checked: false, to: menu)
+        menu.addItem(.separator())
         add("Open in Browser", #selector(chooseBrowser), checked: !useApp, to: menu)
         if CalendarOpener.installedApp() != nil {
             add("Open in Installed Google Calendar App", #selector(chooseInstalledApp),
@@ -134,19 +153,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       + "It can start at login once it is there.")
             return
         }
-        // On for a first launch. Afterwards, keep the user's choice and only
-        // update the saved path in case the app has moved.
-        let firstLaunch = !UserDefaults.standard.bool(forKey: hasLaunchedKey)
-        guard firstLaunch || LoginItem.isEnabled else { return }
+        // Refresh the executable path only for an existing user-selected login item.
+        guard LoginItem.isEnabled else { return }
         do {
             try LoginItem.enable()
-            UserDefaults.standard.set(true, forKey: hasLaunchedKey)
         } catch {
             log.error("Could not set start at login: \(error.localizedDescription, privacy: .public)")
         }
     }
 
     @objc private func toggleLogin() {
+        if !LoginItem.isEnabled && LoginItem.isRunningFromTemporaryPath {
+            setUpLoginItem()
+            return
+        }
         do {
             if LoginItem.isEnabled { try LoginItem.disable() } else { try LoginItem.enable() }
         } catch {

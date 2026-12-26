@@ -46,8 +46,11 @@ pass "icon shows today"
 sleep 2
 ! grep -q "Opened calendar" "$LOG" || die "background start opened the calendar"
 pass "background start stays quiet"
-plutil -lint "$AGENT" >/dev/null || die "no login item"
-pass "login item written"
+[ ! -e "$AGENT" ] || die "login item enabled without consent"
+pass "login starts disabled"
+# Seed a pre-existing opt-in. Reinstall should refresh its executable path.
+mkdir -p "$(dirname "$AGENT")"
+plutil -create xml1 "$AGENT"
 shot 1-today
 
 "$APP/Contents/MacOS/DockDate" --background & sleep 4
@@ -78,6 +81,8 @@ pass "falls back to the browser when no calendar app is installed"
 sleep 4
 [ "$(running)" = 1 ] || die "reinstall left $(running) copies"
 pass "reinstalling leaves one copy"
+plutil -lint "$AGENT" >/dev/null || die "no login item"
+[ "$(plutil -extract ProgramArguments.1 raw "$AGENT")" = --background ] || die "not a silent launch"
 
 # Start it the way macOS does at login, with the icon kept in the Dock.
 pkill -x DockDate; sleep 2
